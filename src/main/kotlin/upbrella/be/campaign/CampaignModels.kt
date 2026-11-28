@@ -54,7 +54,6 @@ class Banner(
 
 interface CampaignSettingsRepository : JpaRepository<CampaignSettings, Long>
 interface StampLedgerRepository : JpaRepository<StampLedger, Long> {
-    fun existsByAwardKey(awardKey: String): Boolean
     fun findAllByUserIdAndCampaignKeyOrderByAwardedAtDesc(userId: Long, campaignKey: String): List<StampLedger>
     fun findAllByCampaignKeyOrderByAwardedAtDesc(campaignKey: String): List<StampLedger>
 }

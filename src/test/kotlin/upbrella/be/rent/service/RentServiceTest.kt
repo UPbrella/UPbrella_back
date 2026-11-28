@@ -463,6 +463,7 @@ class RentServiceTest {
             rentService.checkRefund(33L, loginedUserId)
 
             // then
+            then(campaignService).shouldHaveNoInteractions()
             assertAll(
                 {
                     assertThat(historyForRefund.refundedBy).isEqualTo(userToRent)
@@ -550,6 +551,7 @@ class RentServiceTest {
             rentService.checkPayment(33L, loginedUserId)
 
             // then
+            then(campaignService).shouldHaveNoInteractions()
             assertAll(
                 {
                     assertThat(history.paidBy).isEqualTo(userToRent)

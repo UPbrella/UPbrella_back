@@ -189,7 +189,6 @@ class RentService(
         val history = findHistoryById(historyId)
         history.refund(loginedUser, LocalDateTime.now())
         rentRepository.save(history)
-        campaignService.returnCompleted(history)
     }
 
     @Transactional
@@ -198,7 +197,6 @@ class RentService(
         val history = findHistoryById(historyId)
         history.paid(loginedUser, LocalDateTime.now())
         rentRepository.save(history)
-        campaignService.returnCompleted(history)
     }
 
     private fun findHistoryById(historyId: Long): History =
