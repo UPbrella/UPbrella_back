@@ -79,6 +79,12 @@ class RentServiceTest {
     @Mock
     private lateinit var slackAlarmService: SlackAlarmService
 
+    @Mock
+    private lateinit var campaignService: upbrella.be.campaign.CampaignService
+
+    @Mock
+    private lateinit var userRepository: upbrella.be.user.repository.UserRepository
+
     @InjectMocks
     private lateinit var rentService: RentService
 
@@ -457,6 +463,7 @@ class RentServiceTest {
             rentService.checkRefund(33L, loginedUserId)
 
             // then
+            then(campaignService).shouldHaveNoInteractions()
             assertAll(
                 {
                     assertThat(historyForRefund.refundedBy).isEqualTo(userToRent)
@@ -544,6 +551,7 @@ class RentServiceTest {
             rentService.checkPayment(33L, loginedUserId)
 
             // then
+            then(campaignService).shouldHaveNoInteractions()
             assertAll(
                 {
                     assertThat(history.paidBy).isEqualTo(userToRent)
