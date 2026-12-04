@@ -9,6 +9,7 @@ import org.junit.jupiter.api.TestInstance
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.http.MediaType
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.*
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -21,6 +22,7 @@ import upbrella.be.docs.utils.RestDocsSupport
 import upbrella.be.rent.dto.request.ReturnUmbrellaByUserRequest
 import upbrella.be.rent.entity.History
 import upbrella.be.rent.service.RentService
+import upbrella.be.slack.SlackAlarmService
 import upbrella.be.store.entity.ClassificationType
 import upbrella.be.store.entity.StoreMeta
 import upbrella.be.umbrella.controller.UmbrellaController
@@ -39,6 +41,9 @@ class UmbrellaIntegrationTest : RestDocsSupport() {
 
     @Autowired
     private lateinit var umbrellaService: UmbrellaService
+
+    @MockBean
+    private lateinit var slackAlarmService: SlackAlarmService
 
     @Autowired
     private lateinit var rentService: RentService
