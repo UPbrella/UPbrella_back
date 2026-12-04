@@ -14,9 +14,15 @@ interface UmbrellaRepository : JpaRepository<Umbrella, Long>, UmbrellaRepository
 
     fun findByIdAndDeletedIsFalse(id: Long): Optional<Umbrella>
     fun existsByUuidAndDeletedIsFalse(uuid: Long): Boolean
+    fun findAllByDeletedFalseOrderByIdAsc(): List<Umbrella>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(QueryHint(name = "javax.persistence.lock.timeout", value = "3000"))
     @Query("SELECT u FROM Umbrella u WHERE u.id = :id AND u.deleted = false")
     fun findByIdAndDeletedIsFalseForUpdate(@Param("id") id: Long): Optional<Umbrella>
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(QueryHint(name = "javax.persistence.lock.timeout", value = "3000"))
+    @Query("SELECT u FROM Umbrella u WHERE u.id = :id")
+    fun findByIdForUpdate(@Param("id") id: Long): Optional<Umbrella>
 }

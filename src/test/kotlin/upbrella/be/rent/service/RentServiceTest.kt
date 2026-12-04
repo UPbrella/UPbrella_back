@@ -8,6 +8,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.BDDMockito.*
 import org.mockito.InjectMocks
 import org.mockito.Mock
@@ -25,14 +27,17 @@ import upbrella.be.rent.dto.response.RentalHistoryResponse
 import upbrella.be.rent.entity.ConditionReport
 import upbrella.be.rent.entity.History
 import upbrella.be.rent.exception.NonExistingHistoryException
-import upbrella.be.rent.exception.NotAvailableUmbrellaException
 import upbrella.be.rent.exception.NotRefundedException
 import upbrella.be.rent.repository.RentRepository
 import upbrella.be.slack.SlackAlarmService
 import upbrella.be.store.entity.StoreMeta
 import upbrella.be.store.repository.StoreMetaReader
 import upbrella.be.umbrella.entity.Umbrella
+import upbrella.be.umbrella.entity.UmbrellaStatus
+import upbrella.be.umbrella.exception.MissingUmbrellaException
 import upbrella.be.umbrella.exception.NonExistingBorrowedHistoryException
+import upbrella.be.umbrella.exception.NotAvailableUmbrellaException
+import upbrella.be.umbrella.exception.UmbrellaStoreMissMatchException
 import upbrella.be.umbrella.service.UmbrellaService
 import upbrella.be.user.dto.response.AllHistoryResponse
 import upbrella.be.user.dto.response.SingleHistoryResponse
@@ -43,7 +48,6 @@ import upbrella.be.user.repository.UserReader
 import upbrella.be.user.service.BlackListService
 import upbrella.be.util.AesEncryptor
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.util.*
 
 @ExtendWith(MockitoExtension::class)
@@ -119,10 +123,9 @@ class RentServiceTest {
             uuid = 99L,
             deleted = false,
             storeMeta = foundStoreMeta,
-            rentable = true,
+            status = UmbrellaStatus.AVAILABLE,
             createdAt = LocalDateTime.now(),
             etc = "etc",
-            missed = false,
         )
 
         userToRent = User(
@@ -369,6 +372,15 @@ class RentServiceTest {
         }
     }
 
+    @Test
+    fun `partial final history page is counted`() {
+        val page = PageRequest.of(0, 10)
+        val filter = HistoryFilterRequest()
+        given(rentRepository.countAll(filter, page)).willReturn(11L)
+        given(rentRepository.findHistoryInfos(filter, page)).willReturn(emptyList())
+        assertThat(rentService.findAllHistories(filter, page).countOfAllPages).isEqualTo(2L)
+    }
+
     @Nested
     @DisplayName("사용자의 고유 번호를 입력 받아")
     inner class FindUserJavaHistoryTest {
@@ -379,16 +391,12 @@ class RentServiceTest {
             // given
             val loginedUserId = 7L
 
-            val kst = ZoneId.of("Asia/Seoul")
-            fun toKst(time: LocalDateTime): LocalDateTime =
-                time.atZone(ZoneId.of("UTC")).withZoneSameInstant(kst).toLocalDateTime()
-
             val historyResponse = AllHistoryResponse(
                 histories = listOf(
                     SingleHistoryResponse(
                         umbrellaUuid = 99L,
-                        rentedAt = toKst(LocalDateTime.of(1000, 12, 3, 4, 24)),
-                        returnAt = toKst(LocalDateTime.of(1000, 12, 3, 4, 25)),
+                        rentedAt = LocalDateTime.of(1000, 12, 3, 4, 24),
+                        returnAt = LocalDateTime.of(1000, 12, 3, 4, 25),
                         rentedStore = "motive study cafe",
                         isRefunded = true,
                         isReturned = true
@@ -716,10 +724,9 @@ class RentServiceTest {
             uuid = 99L,
             deleted = false,
             storeMeta = foundStoreMeta,
-            rentable = false,
+            status = UmbrellaStatus.RENTED,
             createdAt = LocalDateTime.now(),
             etc = "etc",
-            missed = false,
         )
 
         given(rentRepository.findByUserIdAndReturnedAtIsNull(userToRent.id!!))
@@ -731,6 +738,72 @@ class RentServiceTest {
         assertThatThrownBy {
             rentService.addRental(rentUmbrellaByUserRequest, userToRent)
         }.isInstanceOf(NotAvailableUmbrellaException::class.java)
+        then(rentRepository).should(never()).save(any(History::class.java))
+    }
+
+    @Test
+    @DisplayName("대여하려는 매장에 없는 우산이면 예외 발생")
+    fun umbrellaStoreMissMatchTest() {
+        // given
+        val otherStoreMeta = StoreMeta(
+            id = 26L,
+            name = "다른 매장",
+            deleted = false,
+            category = "category",
+            activated = true
+        )
+        val umbrella = Umbrella(
+            id = 1L,
+            uuid = 99L,
+            deleted = false,
+            storeMeta = otherStoreMeta,
+            status = UmbrellaStatus.AVAILABLE,
+            createdAt = LocalDateTime.now(),
+            etc = "etc",
+        )
+
+        given(umbrellaService.findUmbrellaByIdForRent(99L))
+            .willReturn(umbrella)
+
+        // when & then
+        assertThatThrownBy {
+            rentService.addRental(rentUmbrellaByUserRequest, userToRent)
+        }.isInstanceOf(UmbrellaStoreMissMatchException::class.java)
+        assertAll(
+            { assertThat(umbrella.status).isEqualTo(UmbrellaStatus.AVAILABLE) },
+            { then(storeMetaReader).should(never()).findById(25L) },
+            { then(rentRepository).should(never()).save(any(History::class.java)) }
+        )
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UmbrellaStatus::class, names = ["UNLOCATED", "LOST"])
+    @DisplayName("우산이 위치 미확인이거나 분실이면 예외 발생")
+    fun missingUmbrellaTest(status: UmbrellaStatus) {
+        // given
+        val umbrella = Umbrella(
+            id = 1L,
+            uuid = 99L,
+            deleted = false,
+            storeMeta = foundStoreMeta,
+            status = status,
+            createdAt = LocalDateTime.now(),
+            etc = "etc",
+        )
+
+        given(rentRepository.findByUserIdAndReturnedAtIsNull(userToRent.id!!))
+            .willReturn(Optional.empty())
+        given(umbrellaService.findUmbrellaByIdForRent(99L))
+            .willReturn(umbrella)
+
+        // when & then
+        assertThatThrownBy {
+            rentService.addRental(rentUmbrellaByUserRequest, userToRent)
+        }.isInstanceOf(MissingUmbrellaException::class.java)
+        assertAll(
+            { assertThat(umbrella.status).isEqualTo(status) },
+            { then(rentRepository).should(never()).save(any(History::class.java)) }
+        )
     }
 
     @Test
