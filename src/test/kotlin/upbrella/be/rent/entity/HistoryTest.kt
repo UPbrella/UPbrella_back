@@ -5,6 +5,7 @@ import org.junit.jupiter.api.*
 import upbrella.be.rent.dto.request.RentUmbrellaByUserRequest
 import upbrella.be.store.entity.StoreMeta
 import upbrella.be.umbrella.entity.Umbrella
+import upbrella.be.umbrella.entity.UmbrellaStatus
 import upbrella.be.user.dto.response.SingleHistoryResponse
 import java.time.LocalDateTime
 import upbrella.be.user.entity.User
@@ -40,10 +41,9 @@ class HistoryTest {
             uuid = 99L,
             deleted = false,
             storeMeta = foundStoreMeta,
-            rentable = true,
+            status = UmbrellaStatus.AVAILABLE,
             createdAt = LocalDateTime.now(),
             etc = "etc",
-            missed = false,
         )
 
         userToRent = User(
