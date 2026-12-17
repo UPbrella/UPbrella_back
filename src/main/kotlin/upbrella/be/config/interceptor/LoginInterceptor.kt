@@ -1,6 +1,7 @@
 package upbrella.be.config.interceptor
 
 import org.springframework.stereotype.Component
+import org.springframework.web.cors.CorsUtils
 import org.springframework.web.servlet.HandlerInterceptor
 import upbrella.be.user.dto.response.SessionUser
 import upbrella.be.user.repository.UserRepository
@@ -23,6 +24,9 @@ class LoginInterceptor(
 
     @Throws(IOException::class, ServletException::class)
     override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {
+        // CORS 사전 요청(OPTIONS)에는 브라우저가 쿠키를 싣지 않는다. 여기서 401로 막으면 실제 PATCH·DELETE·JSON POST가 나가지 못한다.
+        if (CorsUtils.isPreFlightRequest(request)) return true
+
         val session = request.getSession(false)
             ?: run {
                 unauthorized(response)
